@@ -39,19 +39,26 @@ df = df.dropna(how='all')
 st.sidebar.header("🔍 Filters")
 
 # Toggle: Region-wise or Area-wise
-view_mode = st.sidebar.radio(
-    "View Mode",
-    options=["Area-wise", "Region-wise"],
-    horizontal=True
-)
+col_v1, col_v2 = st.sidebar.columns(2)
+with col_v1:
+    view_mode = st.radio(
+        "View Mode",
+        options=["Area-wise", "Region-wise"],
+    )
+with col_v2:
+    device_filter = st.radio(
+        "Device Filter",
+        options=["All", "Authorized", "Unauthorized"],
+    )
 
 # Set grouping column based on toggle
 group_col = "assigned_areas" if view_mode == "Area-wise" else "assigned_regions"
 
 # Designation filter with checkboxes
+# ... (rest of the designation logic)
 all_designations = sorted(df['designation'].dropna().unique().tolist())
 
-# Initialize session state
+# Initialize session state (continued)
 if 'selected_designations' not in st.session_state:
     st.session_state.selected_designations = all_designations.copy()
 
@@ -78,12 +85,8 @@ with st.sidebar.container(height=400):
 # Update session state
 st.session_state.selected_designations = designation_filter
 
-# Apply designation filter
+# Apply filters
 filtered_df = df[df['designation'].isin(designation_filter)].copy()
-
-st.sidebar.markdown("---")
-st.sidebar.metric("Total Records", len(df))
-st.sidebar.metric("Filtered Records", len(filtered_df))
 
 # ==============================
 # HELPER FUNCTIONS
@@ -99,6 +102,12 @@ def is_blank_device_id(device_id):
 # Add computed columns
 filtered_df['is_unauthorized'] = filtered_df['device_models'].apply(is_unauthorized)
 filtered_df['is_blank_device_id'] = filtered_df['device_ids'].apply(is_blank_device_id)
+
+# Apply Device Filter
+if device_filter == "Authorized":
+    filtered_df = filtered_df[~filtered_df['is_unauthorized']]
+elif device_filter == "Unauthorized":
+    filtered_df = filtered_df[filtered_df['is_unauthorized']]
 
 # ==============================
 # OVERVIEW SECTION & TABLES
