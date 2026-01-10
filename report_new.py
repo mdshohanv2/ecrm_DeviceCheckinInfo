@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 import numpy as np
+import io
 
 st.set_page_config(page_title="Device Compliance Report", layout="wide")
 
@@ -110,8 +111,100 @@ elif device_filter == "Unauthorized":
     filtered_df = filtered_df[filtered_df['is_unauthorized']]
 
 # ==============================
-# OVERVIEW SECTION & TABLES
+# MASTER EXCEL REPORT GENERATOR
 # ==============================
+def generate_master_excel():
+    output = io.BytesIO()
+    with pd.ExcelWriter(output, engine='openpyxl') as writer:
+        # 1. Dashboard Overview
+        total_unique = filtered_df['username'].nunique()
+        unauth_users = filtered_df[filtered_df['is_unauthorized']]['username'].nunique()
+        missing_users = filtered_df[filtered_df['is_blank_device_id']]['username'].nunique()
+        
+        pd.DataFrame({
+            "Report Metric": ["Total Unique Users", "Users with Unauthorized Devices", "Users with Missing Device IDs"],
+            "Value": [total_unique, unauth_users, missing_users]
+        }).to_excel(writer, sheet_name="Overview", index=False)
+
+        # 2. Table 1: Area/Region Summary
+        t1_rows = []
+        for area in filtered_df[group_col].dropna().unique():
+            a_df = filtered_df[filtered_df[group_col] == area]
+            u_unauth = a_df[a_df['is_unauthorized']]['username'].nunique()
+            t1_rows.append({
+                group_col: area,
+                'Total Unique Users': a_df['username'].nunique(),
+                'Users with Unauthorized Devices': u_unauth,
+                'Percentage (%)': round((u_unauth / a_df['username'].nunique() * 100), 2) if a_df['username'].nunique() > 0 else 0
+            })
+        if t1_rows:
+            pd.DataFrame(t1_rows).sort_values('Users with Unauthorized Devices', ascending=False).to_excel(writer, sheet_name="Area_Summary", index=False)
+
+        # 3. Table 2: User Unauthorized Detail
+        unauth_raw = filtered_df[filtered_df['is_unauthorized']]
+        if not unauth_raw.empty:
+            t2 = unauth_raw.groupby(['username', group_col, 'designation']).size().reset_index(name='Unauthorized Check-ins')
+            t2.sort_values('Unauthorized Check-ins', ascending=False).to_excel(writer, sheet_name="User_Violations", index=False)
+
+        # 4. Table 3: Missing Device IDs
+        missing_raw = filtered_df[filtered_df['is_blank_device_id']]
+        if not missing_raw.empty:
+            t3 = missing_raw.groupby(['username', group_col, 'designation']).size().reset_index(name='Missing ID Count')
+            t3.sort_values('Missing ID Count', ascending=False).to_excel(writer, sheet_name="Missing_IDs", index=False)
+
+        # 5. Sharing Tab: Incident List
+        audit_raw = filtered_df[~filtered_df['is_blank_device_id']].copy()
+        s_inc = audit_raw.groupby(['check_date', 'device_ids']).agg(
+            username=('username', lambda x: ", ".join(sorted(x.unique()))),
+            user_count=('username', 'nunique'),
+            device_models=('device_models', 'first')
+        ).reset_index()
+        s_inc = s_inc[s_inc['user_count'] > 1]
+        if not s_inc.empty:
+            s_inc.to_excel(writer, sheet_name="Sharing_Incidents", index=False)
+
+        # 6. Sharing Tab: User Profile
+        if not s_inc.empty:
+            user_sharing_records = []
+            for _, row in s_inc.iterrows():
+                for user in row['username'].split(", "):
+                    user_sharing_records.append({'username': user, 'check_date': row['check_date']})
+            u_shar_df = pd.DataFrame(user_sharing_records)
+            u_stats = []
+            for user in filtered_df['username'].unique():
+                u_full = filtered_df[filtered_df['username'] == user]
+                u_shar = u_shar_df[u_shar_df['username'] == user]
+                if not u_shar.empty:
+                    u_stats.append({
+                        'Username': user,
+                        'Designation': u_full['designation'].iloc[0],
+                        'Total Days': u_full['check_date'].nunique(),
+                        'Sharing Days': u_shar['check_date'].nunique(),
+                        'Total Sharing Incidents': len(u_shar)
+                    })
+            if u_stats:
+                pd.DataFrame(u_stats).sort_values('Total Sharing Incidents', ascending=False).to_excel(writer, sheet_name="Sharing_User_Audit", index=False)
+
+    return output.getvalue()
+
+# ==============================
+# SIDEBAR EXPORT BUTTON
+# ==============================
+st.sidebar.markdown("---")
+st.sidebar.subheader("📥 Master Report")
+if not filtered_df.empty:
+    st.sidebar.download_button(
+        label="📊 Download Final Analyzed Report (Excel)",
+        data=generate_master_excel(),
+        file_name="Final_Device_Compliance_Report.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        help="One file containing all analyzed tables from all tabs."
+    )
+    st.sidebar.caption("💡 Tip: Use the Excel tabs to see different analysis views.")
+
+st.sidebar.markdown("---")
+st.sidebar.metric("Total Records", len(df))
+st.sidebar.metric("Filtered Records", len(filtered_df))
 if len(filtered_df) == 0:
     st.warning("⚠️ No data available for the selected designations. Please select at least one designation from the sidebar to view the report.")
 else:

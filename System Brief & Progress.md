@@ -122,12 +122,12 @@ is_blank_device_id(device_id)
 14. **Tabbed Layout:** Implemented tabs for better UX.
 15. **Device Sharing Audit:** Added complex logic to detect same-day hardware sharing between multiple users.
 16. **Device Filter:** Added toggle to isolate Authorized vs Unauthorized hardware across the whole app.
-17. **Export Feature:** Added "Download Filtered Data (CSV)" button in the sidebar for full report export.
-18. **UX Tip:** Added guidance on built-in "Copy to Clipboard" functionality for tables.
+17. **Master Excel Report:** Added a sidebar button to download the entire analyzed analysis as a single multi-sheet Excel file.
 
 ### 🔄 Current Status
 - **Fully functional** and ready for production use
 - App is stable with robust error handling for empty filter states
+- Single-file architecture (`report_new.py`) for easy deployment
 - Single-file architecture (`report_new.py`) for easy deployment
 
 ### 💡 Potential Future Enhancements
