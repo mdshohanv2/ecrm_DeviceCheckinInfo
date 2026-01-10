@@ -48,28 +48,30 @@ view_mode = st.sidebar.radio(
 # Set grouping column based on toggle
 group_col = "assigned_areas" if view_mode == "Area-wise" else "assigned_regions"
 
-# Multi-select Designation filter
+# Designation filter with checkboxes
 all_designations = sorted(df['designation'].dropna().unique().tolist())
+
+# Initialize session state
+if 'selected_designations' not in st.session_state:
+    st.session_state.selected_designations = all_designations.copy()
 
 # Select All / Clear All buttons
 col1, col2 = st.sidebar.columns(2)
 with col1:
     if st.button("✅ Select All"):
-        st.session_state.selected_designations = all_designations
+        st.session_state.selected_designations = all_designations.copy()
 with col2:
     if st.button("❌ Clear All"):
         st.session_state.selected_designations = []
 
-# Initialize session state
-if 'selected_designations' not in st.session_state:
-    st.session_state.selected_designations = all_designations
+st.sidebar.markdown("**Filter by Designation:**")
 
-designation_filter = st.sidebar.multiselect(
-    "Designations",
-    options=all_designations,
-    default=st.session_state.selected_designations,
-    key="designation_multiselect"
-)
+# Create checkboxes for each designation
+designation_filter = []
+for designation in all_designations:
+    is_checked = designation in st.session_state.selected_designations
+    if st.sidebar.checkbox(designation, value=is_checked, key=f"cb_{designation}"):
+        designation_filter.append(designation)
 
 # Update session state
 st.session_state.selected_designations = designation_filter
