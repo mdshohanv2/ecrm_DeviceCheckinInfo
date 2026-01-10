@@ -325,44 +325,104 @@ else:
         # DEVICE SHARING AUDIT
         # ==============================
         st.header("🤝 Device Sharing Audit")
-        st.markdown("Analyzing instances where multiple users used the same device on the same day.")
-
-        # Filter out rows with blank device IDs for this audit
+        
+        # 1. Identify raw sharing incidents
         audit_df = filtered_df[~filtered_df['is_blank_device_id']].copy()
-
-        # Group by Date and Device ID, count unique usernames
-        sharing_df = audit_df.groupby(['check_date', 'device_ids']).agg({
-            'username': lambda x: list(x.unique()),
+        
+        # Group to find (Date, Device) pairs with multiple users
+        sharing_grouped = audit_df.groupby(['check_date', 'device_ids']).agg({
+            'username': lambda x: sorted(list(x.unique())),
+            'device_models': 'first',
             'assigned_regions': 'first',
-            'assigned_areas': 'first',
-            'device_models': 'first'
+            'assigned_areas': 'first'
         }).reset_index()
+        
+        sharing_grouped['user_count'] = sharing_grouped['username'].apply(len)
+        sharing_incidents = sharing_grouped[sharing_grouped['user_count'] > 1].copy()
 
-        # Filter for devices used by more than 1 person
-        sharing_df['user_count'] = sharing_df['username'].apply(len)
-        sharing_df = sharing_df[sharing_df['user_count'] > 1]
-
-        if len(sharing_df) > 0:
-            sharing_df['Usernames Involved'] = sharing_df['username'].apply(lambda x: ", ".join(x))
+        if len(sharing_incidents) > 0:
+            # --- INCIDENT LIST TABLE ---
+            st.subheader("📋 Table 1: Detailed Sharing Incidents")
+            sharing_incidents['Usernames Involved'] = sharing_incidents['username'].apply(lambda x: ", ".join(x))
             
-            # Display results
-            display_sharing = sharing_df[[
+            display_incidents = sharing_incidents[[
                 'check_date', 'device_ids', 'device_models', 
                 'assigned_regions', 'assigned_areas', 
                 'user_count', 'Usernames Involved'
             ]].sort_values(['check_date', 'user_count'], ascending=[False, False])
             
-            st.warning(f"🚨 Found {len(display_sharing)} incidents of device sharing.")
-            st.dataframe(display_sharing, use_container_width=True)
+            st.warning(f"🚨 Found {len(display_incidents)} specific instances of device sharing.")
+            st.dataframe(display_incidents, use_container_width=True)
             
-            # Download button
-            csv_sharing = display_sharing.to_csv(index=False).encode('utf-8')
-            st.download_button(
-                label="📥 Download Sharing Audit",
-                data=csv_sharing,
-                file_name=f"device_sharing_audit.csv",
-                mime="text/csv"
-            )
+            # --- USER SUMMARY TABLE ---
+            st.markdown("---")
+            st.subheader("👥 Table 2: User Sharing Profile")
+            st.markdown("Analysis of how often each user is involved in sharing incidents.")
+
+            # Get list of all (username, date) pairs that were part of a sharing incident
+            user_sharing_records = []
+            for _, row in sharing_incidents.iterrows():
+                for user in row['username']:
+                    user_sharing_records.append({'username': user, 'check_date': row['check_date'], 'device_ids': row['device_ids']})
+            
+            usr_sharing_df = pd.DataFrame(user_sharing_records)
+            
+            # Calculate metrics per user
+            user_stats = []
+            # Only analyze users who had at least one record in the filtered data
+            for user in filtered_df['username'].unique():
+                user_full_data = filtered_df[filtered_df['username'] == user]
+                user_sharing_data = usr_sharing_df[usr_sharing_df['username'] == user]
+                
+                total_days = user_full_data['check_date'].nunique()
+                sharing_days = user_sharing_data['check_date'].nunique()
+                total_incidents = len(user_sharing_data)
+                
+                # Only include users who are actually involved in sharing to keep table clean
+                if total_incidents > 0:
+                    user_stats.append({
+                        'Username': user,
+                        'Designation': user_full_data['designation'].iloc[0],
+                        'Total Days Checked In': total_days,
+                        'Days Involved in Sharing': sharing_days,
+                        'Total Sharing Incidents': total_incidents
+                    })
+
+            if user_stats:
+                user_stats_df = pd.DataFrame(user_stats).sort_values('Total Sharing Incidents', ascending=False)
+                st.dataframe(user_stats_df, use_container_width=True)
+                
+                # Download button for Table 2
+                csv_stats = user_stats_df.to_csv(index=False).encode('utf-8')
+                st.download_button("📥 Download User Sharing Profile", csv_stats, "user_sharing_profile.csv", "text/csv")
+
+            # --- SUMMARY METRICS ---
+            st.markdown("---")
+            st.subheader("📈 Overall Sharing Summary")
+            
+            m1, m2, m3 = st.columns(3)
+            
+            unique_sharing_users = usr_sharing_df['username'].nunique()
+            
+            # Check device authorization status for shared devices
+            shared_device_ids = sharing_incidents['device_ids'].unique()
+            # We need to check the model of these specific devices
+            device_model_map = audit_df.drop_duplicates('device_ids').set_index('device_ids')['device_models']
+            
+            auth_shared_count = 0
+            unauth_shared_count = 0
+            
+            for dev_id in shared_device_ids:
+                model = device_model_map.get(dev_id, "")
+                if model in AUTHORIZED_MODELS:
+                    auth_shared_count += 1
+                else:
+                    unauth_shared_count += 1
+
+            m1.metric("Unique Users Involved", unique_sharing_users)
+            m2.metric("Authorized Devices Shared", auth_shared_count)
+            m3.metric("Unauthorized Devices Shared", unauth_shared_count)
+            
         else:
             st.success("✅ No same-day device sharing detected for the selected filters.")
 
