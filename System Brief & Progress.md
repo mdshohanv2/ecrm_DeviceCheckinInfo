@@ -48,7 +48,12 @@ Displays 3 key metrics with dynamic explanations:
 - **Users with Unauthorized Devices** - Count + percentage + ratio (e.g., "1 in every 6 users")
 - **Users with Missing Device IDs** - Count + percentage + ratio
 
-### 2. **Table 1: Area/Region Summary**
+### 2. **Tabbed Navigation**
+The application is now organized into two main tabs:
+- **Tab 1: 📋 Compliance Report** - Contains the original compliance summary and Tables 1-3.
+- **Tab 2: 🤝 Device Sharing Audit** - Contains dedicated tracking for shared devices.
+
+### 3. **Table 1: Area/Region Summary**
 - Groups by Area or Region (toggle-based)
 - Shows:
   - Total unique users per area/region
@@ -56,31 +61,28 @@ Displays 3 key metrics with dynamic explanations:
   - Percentage of unauthorized usage
 - **Download:** CSV export available
 
-### 3. **Table 2: User-level Unauthorized Usage**
+### 4. **Table 2: User-level Unauthorized Usage**
 - Lists individual users who used unauthorized devices
-- Shows:
-  - Area/Region
-  - Username
-  - Designation
-  - Count of unauthorized check-ins
+- Shows: Area/Region, Username, Designation, and violation count.
 - **Configurable Filter:** Slider to show only users with violations > threshold (1-50)
 - **Download:** CSV export available
 
-### 4. **Table 3: Missing Device IDs**
+### 5. **Table 3: Missing Device IDs**
 - Lists users with blank device_ids
-- Shows:
-  - Area/Region
-  - Username
-  - Designation
-  - Count of check-ins with blank device_ids
+- Shows Area/Region, Username, Designation, and count of missing IDs.
 - **Download:** CSV export available
 
-### 5. **Sidebar Filters**
-- **View Mode Toggle:** Switch between Area-wise and Region-wise views (affects all tables)
-- **Designation Filter:** Individual checkboxes for each designation
-  - ✅ Select All button
-  - ❌ Clear All button
-- **Metrics:** Shows total and filtered record counts
+### 6. **Device Sharing Audit (New Tab)**
+Tracks hardware shared between different users on the same day:
+- **Incident List:** Specific (Date, Device) pairs where multiple users logged in.
+- **User Profile:** Summary of how many days and incidents each user was involved in.
+- **Hardware Summary:** KPIs showing total sharing incidents by device type (Authorized vs Unauthorized).
+
+### 7. **Sidebar Filters**
+- **View Mode Toggle:** Switch between Area-wise and Region-wise views.
+- **Device Filter:** Toggle between "All", "Authorized Only", and "Unauthorized Only" data.
+- **Designation Filter:** Scrollable checkbox list with "Select All" and "Clear All".
+- **Real-time Metrics:** Shows total and filtered record counts.
 
 ---
 
@@ -98,9 +100,6 @@ is_blank_device_id(device_id)
 ### Computed Columns
 - `is_unauthorized` - Boolean flag for unauthorized devices
 - `is_blank_device_id` - Boolean flag for missing device IDs
-
-### Session State
-- `selected_designations` - Stores checkbox selections for designations
 
 ---
 
@@ -120,10 +119,16 @@ is_blank_device_id(device_id)
 11. **Bug Fix:** Resolved issue where "Clear All" didn't reset data correctly
 12. **Stability Fix:** Handled `KeyError` crashes when no designations are selected
 13. **Requirements File:** Created `requirements.txt` for deployment
+14. **Tabbed Layout:** Implemented tabs for better UX.
+15. **Device Sharing Audit:** Added complex logic to detect same-day hardware sharing between multiple users.
+16. **Device Filter:** Added toggle to isolate Authorized vs Unauthorized hardware across the whole app.
+17. **Export Feature:** Added "Download Filtered Data (CSV)" button in the sidebar for full report export.
+18. **UX Tip:** Added guidance on built-in "Copy to Clipboard" functionality for tables.
 
 ### 🔄 Current Status
 - **Fully functional** and ready for production use
 - App is stable with robust error handling for empty filter states
+- Single-file architecture (`report_new.py`) for easy deployment
 
 ### 💡 Potential Future Enhancements
 - Date range filter
