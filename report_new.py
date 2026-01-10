@@ -66,24 +66,23 @@ with col2:
 
 st.sidebar.markdown("**Filter by Designation:**")
 
-# Create checkboxes for each designation
-designation_filter = []
-for designation in all_designations:
-    is_checked = designation in st.session_state.selected_designations
-    if st.sidebar.checkbox(designation, value=is_checked, key=f"cb_{designation}"):
-        designation_filter.append(designation)
+# Scrollable container for checkboxes
+with st.sidebar.container(height=400):
+    # Create checkboxes for each designation
+    designation_filter = []
+    for designation in all_designations:
+        is_checked = designation in st.session_state.selected_designations
+        if st.checkbox(designation, value=is_checked, key=f"cb_{designation}"):
+            designation_filter.append(designation)
 
 # Update session state
 st.session_state.selected_designations = designation_filter
 
 # Apply designation filter
-if len(designation_filter) > 0:
-    filtered_df = df[df['designation'].isin(designation_filter)]
-else:
-    filtered_df = df.copy()
+filtered_df = df[df['designation'].isin(designation_filter)].copy()
 
 st.sidebar.markdown("---")
-st.sidebar.metric("Total Records", len(filtered_df))
+st.sidebar.metric("Total Records", len(df))
 st.sidebar.metric("Filtered Records", len(filtered_df))
 
 # ==============================
@@ -102,194 +101,209 @@ filtered_df['is_unauthorized'] = filtered_df['device_models'].apply(is_unauthori
 filtered_df['is_blank_device_id'] = filtered_df['device_ids'].apply(is_blank_device_id)
 
 # ==============================
-# OVERVIEW SECTION
+# OVERVIEW SECTION & TABLES
 # ==============================
-st.header("📊 Overview")
+if len(filtered_df) == 0:
+    st.warning("⚠️ No data available for the selected designations. Please select at least one designation from the sidebar to view the report.")
+else:
+    # ==============================
+    # OVERVIEW SECTION
+    # ==============================
+    st.header("📊 Overview")
 
-col1, col2, col3 = st.columns(3)
+    col1, col2, col3 = st.columns(3)
 
-with col1:
-    total_unique_users = filtered_df['username'].nunique()
-    st.metric(
-        label="👥 Total Unique Users",
-        value=f"{total_unique_users:,}",
-        help="Total unique users based on selected designations"
-    )
-    st.caption(f"You have **{total_unique_users:,}** different people (usernames) in your data")
+    with col1:
+        total_unique_users = filtered_df['username'].nunique()
+        st.metric(
+            label="👥 Total Unique Users",
+            value=f"{total_unique_users:,}",
+            help="Total unique users based on selected designations"
+        )
+        st.caption(f"You have **{total_unique_users:,}** different people (usernames) in your data")
 
-with col2:
-    users_with_unauthorized = filtered_df[filtered_df['is_unauthorized']]['username'].nunique()
-    unauthorized_percentage = (users_with_unauthorized / total_unique_users * 100) if total_unique_users > 0 else 0
-    st.metric(
-        label="⚠️ Users with Unauthorized Devices",
-        value=f"{users_with_unauthorized:,}",
-        delta=f"{unauthorized_percentage:.1f}%",
-        delta_color="inverse",
-        help="Unique users who used unauthorized device models"
-    )
-    if total_unique_users > 0:
-        ratio = round(total_unique_users / users_with_unauthorized) if users_with_unauthorized > 0 else 0
-        st.caption(f"Out of **{total_unique_users:,}** users, **{users_with_unauthorized:,}** people used devices that are NOT SM-T295 or Walpad10HProMax. Meaning: About **1 in every {ratio}** users is using wrong device")
-    else:
-        st.caption("No data available")
+    with col2:
+        users_with_unauthorized = filtered_df[filtered_df['is_unauthorized']]['username'].nunique()
+        unauthorized_percentage = (users_with_unauthorized / total_unique_users * 100) if total_unique_users > 0 else 0
+        st.metric(
+            label="⚠️ Users with Unauthorized Devices",
+            value=f"{users_with_unauthorized:,}",
+            delta=f"{unauthorized_percentage:.1f}%",
+            delta_color="inverse",
+            help="Unique users who used unauthorized device models"
+        )
+        if users_with_unauthorized > 0:
+            ratio = round(total_unique_users / users_with_unauthorized)
+            st.caption(f"Out of **{total_unique_users:,}** users, **{users_with_unauthorized:,}** people used devices that are NOT SM-T295 or Walpad10HProMax. Meaning: About **1 in every {ratio}** users is using wrong device")
+        else:
+            st.caption("No unauthorized device usage detected")
 
-with col3:
-    users_with_missing_ids = filtered_df[filtered_df['is_blank_device_id']]['username'].nunique()
-    missing_percentage = (users_with_missing_ids / total_unique_users * 100) if total_unique_users > 0 else 0
-    st.metric(
-        label="🔍 Users with Missing Device IDs",
-        value=f"{users_with_missing_ids:,}",
-        delta=f"{missing_percentage:.1f}%",
-        delta_color="inverse",
-        help="Unique users with blank device_ids"
-    )
-    if total_unique_users > 0:
-        ratio = round(total_unique_users / users_with_missing_ids) if users_with_missing_ids > 0 else 0
-        st.caption(f"Out of **{total_unique_users:,}** users, **{users_with_missing_ids:,}** people have blank/empty device_ids column. Meaning: About **1 in every {ratio}** users has no device tracking")
-    else:
-        st.caption("No data available")
+    with col3:
+        users_with_missing_ids = filtered_df[filtered_df['is_blank_device_id']]['username'].nunique()
+        missing_percentage = (users_with_missing_ids / total_unique_users * 100) if total_unique_users > 0 else 0
+        st.metric(
+            label="🔍 Users with Missing Device IDs",
+            value=f"{users_with_missing_ids:,}",
+            delta=f"{missing_percentage:.1f}%",
+            delta_color="inverse",
+            help="Unique users with blank device_ids"
+        )
+        if users_with_missing_ids > 0:
+            ratio = round(total_unique_users / users_with_missing_ids)
+            st.caption(f"Out of **{total_unique_users:,}** users, **{users_with_missing_ids:,}** people have blank/empty device_ids column. Meaning: About **1 in every {ratio}** users has no device tracking")
+        else:
+            st.caption("No missing device IDs detected")
 
-st.markdown("---")
+    st.markdown("---")
 
-# ==============================
-# TABLE 1: Area/Region Summary
-# ==============================
-st.header(f"📊 Table 1: {view_mode} - Unauthorized Device Summary")
+    # ==============================
+    # TABLE 1: Area/Region Summary
+    # ==============================
+    st.header(f"📊 Table 1: {view_mode} - Unauthorized Device Summary")
 
-table1_data = []
+    table1_data = []
 
-for area in filtered_df[group_col].dropna().unique():
-    area_df = filtered_df[filtered_df[group_col] == area]
-    
-    # Count unique users in this area
-    total_users = area_df['username'].nunique()
-    
-    # Count unique users who used unauthorized devices
-    unauthorized_users = area_df[area_df['is_unauthorized']]['username'].nunique()
-    
-    # Calculate percentage
-    percentage = (unauthorized_users / total_users * 100) if total_users > 0 else 0
-    
-    table1_data.append({
-        group_col: area,
-        'Total Unique Users': total_users,
-        'Users with Unauthorized Devices': unauthorized_users,
-        'Percentage (%)': round(percentage, 2)
-    })
-
-table1_df = pd.DataFrame(table1_data).sort_values('Users with Unauthorized Devices', ascending=False)
-st.dataframe(table1_df, use_container_width=True)
-
-# Download button
-csv1 = table1_df.to_csv(index=False).encode('utf-8')
-st.download_button(
-    label="📥 Download Table 1",
-    data=csv1,
-    file_name=f"table1_{view_mode.lower()}_summary.csv",
-    mime="text/csv"
-)
-
-st.markdown("---")
-
-# ==============================
-# TABLE 2: User-level Unauthorized Usage
-# ==============================
-st.header(f"📊 Table 2: {view_mode} - User-level Unauthorized Device Usage")
-
-# Slider for threshold
-threshold = st.slider(
-    f"Show only users with unauthorized check-ins >",
-    min_value=1,
-    max_value=50,
-    value=10,
-    step=1
-)
-
-table2_data = []
-
-for area in filtered_df[group_col].dropna().unique():
-    area_df = filtered_df[filtered_df[group_col] == area]
-    
-    # Get users who used unauthorized devices
-    unauthorized_df = area_df[area_df['is_unauthorized']]
-    
-    for username in unauthorized_df['username'].unique():
-        user_df = unauthorized_df[unauthorized_df['username'] == username]
-        unauthorized_count = len(user_df)
+    for area in filtered_df[group_col].dropna().unique():
+        area_df = filtered_df[filtered_df[group_col] == area]
         
-        # Get designation (first occurrence)
-        designation = user_df['designation'].iloc[0] if len(user_df) > 0 else ""
+        # Count unique users in this area
+        total_users = area_df['username'].nunique()
         
-        table2_data.append({
+        # Count unique users who used unauthorized devices
+        unauthorized_users = area_df[area_df['is_unauthorized']]['username'].nunique()
+        
+        # Calculate percentage
+        percentage = (unauthorized_users / total_users * 100) if total_users > 0 else 0
+        
+        table1_data.append({
             group_col: area,
-            'Username': username,
-            'Designation': designation,
-            'Unauthorized Check-ins': unauthorized_count
+            'Total Unique Users': total_users,
+            'Users with Unauthorized Devices': unauthorized_users,
+            'Percentage (%)': round(percentage, 2)
         })
 
-table2_df = pd.DataFrame(table2_data)
-
-# Apply threshold filter
-table2_df_filtered = table2_df[table2_df['Unauthorized Check-ins'] > threshold].sort_values(
-    ['Unauthorized Check-ins', group_col], 
-    ascending=[False, True]
-)
-
-st.dataframe(table2_df_filtered, use_container_width=True)
-
-# Download button
-csv2 = table2_df_filtered.to_csv(index=False).encode('utf-8')
-st.download_button(
-    label="📥 Download Table 2",
-    data=csv2,
-    file_name=f"table2_{view_mode.lower()}_user_violations.csv",
-    mime="text/csv"
-)
-
-st.markdown("---")
-
-# ==============================
-# TABLE 3: Missing Device ID
-# ==============================
-st.header(f"📊 Table 3: {view_mode} - Missing Device ID")
-
-table3_data = []
-
-for area in filtered_df[group_col].dropna().unique():
-    area_df = filtered_df[filtered_df[group_col] == area]
-    
-    # Get users with blank device IDs
-    blank_df = area_df[area_df['is_blank_device_id']]
-    
-    for username in blank_df['username'].unique():
-        user_df = blank_df[blank_df['username'] == username]
-        blank_count = len(user_df)
+    if table1_data:
+        table1_df = pd.DataFrame(table1_data).sort_values('Users with Unauthorized Devices', ascending=False)
+        st.dataframe(table1_df, use_container_width=True)
         
-        # Get designation (first occurrence)
-        designation = user_df['designation'].iloc[0] if len(user_df) > 0 else ""
+        # Download button
+        csv1 = table1_df.to_csv(index=False).encode('utf-8')
+        st.download_button(
+            label="📥 Download Table 1",
+            data=csv1,
+            file_name=f"table1_{view_mode.lower()}_summary.csv",
+            mime="text/csv"
+        )
+    else:
+        st.info("No data to display in Table 1")
+
+    st.markdown("---")
+
+    # ==============================
+    # TABLE 2: User-level Unauthorized Usage
+    # ==============================
+    st.header(f"📊 Table 2: {view_mode} - User-level Unauthorized Device Usage")
+
+    # Slider for threshold
+    threshold = st.slider(
+        f"Show only users with unauthorized check-ins >",
+        min_value=1,
+        max_value=50,
+        value=10,
+        step=1
+    )
+
+    table2_data = []
+
+    for area in filtered_df[group_col].dropna().unique():
+        area_df = filtered_df[filtered_df[group_col] == area]
         
-        table3_data.append({
-            group_col: area,
-            'Username': username,
-            'Designation': designation,
-            'Blank Device ID Count': blank_count
-        })
+        # Get users who used unauthorized devices
+        unauthorized_df = area_df[area_df['is_unauthorized']]
+        
+        for username in unauthorized_df['username'].unique():
+            user_df = unauthorized_df[unauthorized_df['username'] == username]
+            unauthorized_count = len(user_df)
+            
+            # Get designation (first occurrence)
+            designation = user_df['designation'].iloc[0] if len(user_df) > 0 else ""
+            
+            table2_data.append({
+                group_col: area,
+                'Username': username,
+                'Designation': designation,
+                'Unauthorized Check-ins': unauthorized_count
+            })
 
-table3_df = pd.DataFrame(table3_data).sort_values(
-    ['Blank Device ID Count', group_col], 
-    ascending=[False, True]
-)
+    if table2_data:
+        table2_df = pd.DataFrame(table2_data)
+        
+        # Apply threshold filter
+        table2_df_filtered = table2_df[table2_df['Unauthorized Check-ins'] > threshold].sort_values(
+            ['Unauthorized Check-ins', group_col], 
+            ascending=[False, True]
+        )
 
-st.dataframe(table3_df, use_container_width=True)
+        st.dataframe(table2_df_filtered, use_container_width=True)
 
-# Download button
-csv3 = table3_df.to_csv(index=False).encode('utf-8')
-st.download_button(
-    label="📥 Download Table 3",
-    data=csv3,
-    file_name=f"table3_{view_mode.lower()}_missing_device_id.csv",
-    mime="text/csv"
-)
+        # Download button
+        csv2 = table2_df_filtered.to_csv(index=False).encode('utf-8')
+        st.download_button(
+            label="📥 Download Table 2",
+            data=csv2,
+            file_name=f"table2_{view_mode.lower()}_user_violations.csv",
+            mime="text/csv"
+        )
+    else:
+        st.info("No unauthorized users found for Table 2")
+
+    st.markdown("---")
+
+    # ==============================
+    # TABLE 3: Missing Device ID
+    # ==============================
+    st.header(f"📊 Table 3: {view_mode} - Missing Device ID")
+
+    table3_data = []
+
+    for area in filtered_df[group_col].dropna().unique():
+        area_df = filtered_df[filtered_df[group_col] == area]
+        
+        # Get users with blank device IDs
+        blank_df = area_df[area_df['is_blank_device_id']]
+        
+        for username in blank_df['username'].unique():
+            user_df = blank_df[blank_df['username'] == username]
+            blank_count = len(user_df)
+            
+            # Get designation (first occurrence)
+            designation = user_df['designation'].iloc[0] if len(user_df) > 0 else ""
+            
+            table3_data.append({
+                group_col: area,
+                'Username': username,
+                'Designation': designation,
+                'Blank Device ID Count': blank_count
+            })
+
+    if table3_data:
+        table3_df = pd.DataFrame(table3_data).sort_values(
+            ['Blank Device ID Count', group_col], 
+            ascending=[False, True]
+        )
+
+        st.dataframe(table3_df, use_container_width=True)
+
+        # Download button
+        csv3 = table3_df.to_csv(index=False).encode('utf-8')
+        st.download_button(
+            label="📥 Download Table 3",
+            data=csv3,
+            file_name=f"table3_{view_mode.lower()}_missing_device_id.csv",
+            mime="text/csv"
+        )
+    else:
+        st.info("No users with missing device IDs found for Table 3")
 
 # ==============================
 # FOOTER

@@ -116,10 +116,14 @@ is_blank_device_id(device_id)
 7. Table 3: Missing device ID tracking
 8. CSV download for all tables
 9. Dynamic percentage calculations and ratio displays
+10. **Scrollable container** for designation checkboxes to handle large lists
+11. **Bug Fix:** Resolved issue where "Clear All" didn't reset data correctly
+12. **Stability Fix:** Handled `KeyError` crashes when no designations are selected
+13. **Requirements File:** Created `requirements.txt` for deployment
 
 ### 🔄 Current Status
-- **Fully functional** and ready for use
-- All requested features implemented
+- **Fully functional** and ready for production use
+- App is stable with robust error handling for empty filter states
 
 ### 💡 Potential Future Enhancements
 - Date range filter
@@ -136,7 +140,7 @@ is_blank_device_id(device_id)
 
 ### Prerequisites
 ```bash
-pip install streamlit pandas openpyxl
+pip install -r requirements.txt
 ```
 
 ### Run Command
@@ -147,7 +151,7 @@ streamlit run report_new.py
 ### Usage Steps
 1. Upload CSV/Excel file
 2. Select view mode (Area-wise or Region-wise)
-3. Filter by designations using checkboxes
+3. Filter by designations using checkboxes in the scrollable sidebar
 4. Review Overview metrics
 5. Analyze Tables 1-3
 6. Adjust Table 2 threshold slider as needed
@@ -163,6 +167,7 @@ ecrm_DeviceCheckinInfo/
 ├── round_robin_sorted_data.csv      # Sample data file
 ├── RUN_DASHBOARD.bat                # Windows batch file to run app
 ├── System Brief & Progress.md       # This file
+├── requirements.txt                 # Deployment dependencies
 └── report.py                        # Old version (backup)
 ```
 
@@ -175,7 +180,7 @@ ecrm_DeviceCheckinInfo/
 3. **Device Uniqueness:** Determined by `device_ids` (not `device_models`)
 4. **Missing Data:** Blank or empty `device_ids` are flagged
 5. **Filtering:** All tables and metrics respond to designation filter
-6. **Grouping:** Toggle switches ALL tables between Area and Region views
+6. **Zero-State Handling:** If no designations are selected, app shows a warning instead of crashing or showing full data
 
 ---
 
@@ -198,13 +203,13 @@ A: It's a ratio to make the percentage more intuitive (e.g., 1 in 6 users = ~16.
 A: Not currently implemented. Data shows all dates in uploaded file.
 
 **Q: What if I select no designations?**  
-A: App will show empty tables (no data filtered)
+A: App will show a warning: "⚠️ No data available for the selected designations."
 
 ---
 
 ## 📅 Last Updated
 **Date:** 2026-01-10  
-**Version:** 1.0  
+**Version:** 1.1  
 **Status:** Production Ready
 
 ---
@@ -219,10 +224,10 @@ If you're continuing this project in a new session:
 4. **Key columns:** `assigned_areas`, `assigned_regions`, `designation`, `username`, `device_models`, `device_ids`
 5. **Authorized devices:** SM-T295, Walpad10HProMax
 6. **User wants:** Short, token-efficient responses
-7. **Current state:** All requested features complete and working
+7. **Current state:** App is robust, handles empty filters without crashing, and has a scrollable sidebar.
 
 ### Quick Context
 - User prefers checkbox filters over multiselect dropdowns
-- Dynamic explanations are important for metrics
-- All tables must respond to Area/Region toggle
+- Sidebar checkboxes are in a `st.container(height=400)`
+- Empty filtered data is handled by an `if len(filtered_df) == 0:` block
 - CSV downloads are essential for each table
