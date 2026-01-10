@@ -102,6 +102,56 @@ filtered_df['is_unauthorized'] = filtered_df['device_models'].apply(is_unauthori
 filtered_df['is_blank_device_id'] = filtered_df['device_ids'].apply(is_blank_device_id)
 
 # ==============================
+# OVERVIEW SECTION
+# ==============================
+st.header("📊 Overview")
+
+col1, col2, col3 = st.columns(3)
+
+with col1:
+    total_unique_users = filtered_df['username'].nunique()
+    st.metric(
+        label="👥 Total Unique Users",
+        value=f"{total_unique_users:,}",
+        help="Total unique users based on selected designations"
+    )
+    st.caption(f"You have **{total_unique_users:,}** different people (usernames) in your data")
+
+with col2:
+    users_with_unauthorized = filtered_df[filtered_df['is_unauthorized']]['username'].nunique()
+    unauthorized_percentage = (users_with_unauthorized / total_unique_users * 100) if total_unique_users > 0 else 0
+    st.metric(
+        label="⚠️ Users with Unauthorized Devices",
+        value=f"{users_with_unauthorized:,}",
+        delta=f"{unauthorized_percentage:.1f}%",
+        delta_color="inverse",
+        help="Unique users who used unauthorized device models"
+    )
+    if total_unique_users > 0:
+        ratio = round(total_unique_users / users_with_unauthorized) if users_with_unauthorized > 0 else 0
+        st.caption(f"Out of **{total_unique_users:,}** users, **{users_with_unauthorized:,}** people used devices that are NOT SM-T295 or Walpad10HProMax. Meaning: About **1 in every {ratio}** users is using wrong device")
+    else:
+        st.caption("No data available")
+
+with col3:
+    users_with_missing_ids = filtered_df[filtered_df['is_blank_device_id']]['username'].nunique()
+    missing_percentage = (users_with_missing_ids / total_unique_users * 100) if total_unique_users > 0 else 0
+    st.metric(
+        label="🔍 Users with Missing Device IDs",
+        value=f"{users_with_missing_ids:,}",
+        delta=f"{missing_percentage:.1f}%",
+        delta_color="inverse",
+        help="Unique users with blank device_ids"
+    )
+    if total_unique_users > 0:
+        ratio = round(total_unique_users / users_with_missing_ids) if users_with_missing_ids > 0 else 0
+        st.caption(f"Out of **{total_unique_users:,}** users, **{users_with_missing_ids:,}** people have blank/empty device_ids column. Meaning: About **1 in every {ratio}** users has no device tracking")
+    else:
+        st.caption("No data available")
+
+st.markdown("---")
+
+# ==============================
 # TABLE 1: Area/Region Summary
 # ==============================
 st.header(f"📊 Table 1: {view_mode} - Unauthorized Device Summary")
